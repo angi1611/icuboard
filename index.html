@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#13212b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>ICU Board</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, quiet, fast to scan at the bedside
+   IDEA: the paper ICU round sheet — systems A to I, values in a column, flags in the margin
+   PICTURE: the working board itself; alerts in red, to-dos in blue
+   COLOUR and TYPE: slate ink on near-white, one red, one blue; IBM Plex Sans
+   LAYOUT: one column, max 780px, sticky header, collapsible systems */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f5,#0d1215);--card:light-dark(#fff,#151c21);--ink:light-dark(#13212b,#e4e9ec);--mute:light-dark(#5b6872,#94a2ab);--line:light-dark(#dce1e5,#25303a);--al:light-dark(#c0301c,#ff7d68);--alb:light-dark(#fcebe8,#381b17);--td:light-dark(#1c5ab5,#86b4ff);--tdb:light-dark(#e7effb,#16253b);--head:#13212b;--ok:light-dark(#2b7a4b,#6fcf97);--fld:light-dark(#f7f8f9,#10161a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+header.top{position:sticky;top:0;z-index:5;background:var(--head);color:#fff;display:flex;align-items:center;gap:8px;padding:10px max(3vw,12px);min-height:56px}
+header.top h1{font-size:19px;font-weight:600;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{background:transparent;border:1px solid #ffffff40;color:#fff;border-radius:8px;min-height:40px;min-width:40px;padding:0 12px}
+main{max-width:780px;margin:0 auto;padding:12px max(3vw,10px) 110px}
+.tabs{display:flex;gap:6px;margin:4px 0 12px}
+.tabs button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:500}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .n{font-size:13px;opacity:.75;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.pc{display:block;width:100%;text-align:left}
+.pc h3,.ph h2{margin:0;font-size:18px;font-weight:600}
+.bed{font-weight:700}
+.sub{color:var(--mute);font-size:14px}
+.dxl{font-size:14px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:13px;border-radius:999px;padding:3px 10px;border:1px solid var(--line);background:var(--fld);white-space:nowrap}
+.chip.a{background:var(--alb);color:var(--al);border-color:transparent}
+.chip.t{background:var(--tdb);color:var(--td);border-color:transparent}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.sec>h4{margin:0;padding:10px 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.sec.al>h4{color:var(--al);background:var(--alb)}
+.sec.tdo>h4{color:var(--td);background:var(--tdb)}
+.it{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it .tx{flex:1}
+.it small{display:block;color:var(--mute);font-size:13px}
+.empty{padding:12px 14px;color:var(--mute);font-size:14px}
+.ck{width:26px;height:26px;flex:none;border:2px solid var(--td);border-radius:6px;background:transparent;margin-top:1px}
+.x{border:0;background:transparent;color:var(--mute);min-width:36px;min-height:32px;font-size:18px}
+.addrow{display:flex;gap:6px;padding:8px 10px}
+.addrow input{flex:1}
+input[type=text],input[type=number],input[type=date],input[type=password],input[type=search],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--fld);border-radius:8px;padding:8px 10px;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--td);outline-offset:1px}
+.btn{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:500;white-space:nowrap}
+.btn.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.d{color:var(--al);border-color:var(--al)}
+.btn.s{min-height:36px;padding:0 10px;font-size:14px}
+details.sys{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+details.sys>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:52px;cursor:pointer}
+details.sys>summary::-webkit-details-marker{display:none}
+.code{flex:none;min-width:30px;height:30px;padding:0 6px;border-radius:7px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+.sn{flex:1;font-weight:600}
+.cnt{font-size:13px;color:var(--mute);white-space:nowrap}
+.cnt b{color:var(--al);font-weight:600}
+details.sys[open]>summary{border-bottom:1px solid var(--line)}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 14px;border-bottom:1px solid var(--line);scroll-margin-top:70px}
+.pr.flash{animation:fl 1.4s}
+@keyframes fl{0%{background:var(--tdb)}100%{background:transparent}}
+@media(prefers-reduced-motion:reduce){.pr.flash{animation:none}}
+.pr:last-of-type{border-bottom:0}
+.pn{align-self:center}
+.pn .lnk{border:0;background:none;padding:0;font-weight:500;text-align:left;text-decoration:underline dotted var(--mute);text-underline-offset:3px}
+.u{color:var(--mute);font-size:13px;margin-left:4px;white-space:nowrap}
+.pt{display:flex;gap:6px}
+.tg{min-height:36px;min-width:58px;border-radius:8px;font-size:13px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--mute)}
+.tg.a.on{background:var(--al);border-color:var(--al);color:#fff}
+.tg.t.on{background:var(--td);border-color:var(--td);color:#fff}
+.pi{grid-column:1/-1}
+.meta{grid-column:1/-1;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta .nt{color:var(--ink);font-style:italic}
+.out input,.out select{border-color:var(--al);color:var(--al);font-weight:600}
+.cv{min-height:40px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}
+.cv small{font-weight:400;color:var(--mute);font-size:13px}
+.cv.out{color:var(--al)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--fld);font-size:15px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bp{display:flex;align-items:center;gap:6px}.bp input{max-width:110px}
+.li{display:flex;flex-direction:column;gap:6px}
+.li button.row{text-align:left;border:1px solid var(--line);background:var(--fld);border-radius:8px;padding:8px 10px;min-height:40px;font-size:15px}
+.more{padding:8px 14px 12px}
+.fab{position:fixed;right:max(16px,calc(50% - 374px));bottom:20px;z-index:4;min-height:54px;border-radius:27px;padding:0 22px;border:0;background:var(--td);color:#fff;font-weight:600;font-size:16px;box-shadow:0 6px 18px #0004}
+.ph{display:flex;gap:10px;align-items:flex-start}
+.ph .grow{flex:1}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--fld);border:1px solid var(--line);margin-left:6px;vertical-align:2px}
+.badge.r{color:var(--al);border-color:var(--al)}
+.allg{color:var(--al);font-size:14px;margin-top:4px}
+.dxc{border:1px solid var(--line);background:var(--fld);border-radius:999px;padding:5px 12px;font-size:14px;min-height:34px}
+.dxc.act{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dxwrap{padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.lab{font-size:13px;color:var(--mute);margin-bottom:2px}
+.mb{position:fixed;inset:0;z-index:20;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.mb[hidden]{display:none}
+.md{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px 22px}
+@media(min-width:700px){.mb{align-items:center}.md{border-radius:16px}}
+.md h3{margin:0 0 12px;font-size:18px}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fg .w{grid-column:1/-1}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:flex-end}
+.acts .sp{flex:1}
+.hl{list-style:none;margin:0;padding:0}
+.hl li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);gap:8px}
+.grp{font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 6px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.cbl label{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 0}
+.cbl input{width:20px;height:20px}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.srow .tx{flex:1}
+.note{font-size:13px;color:var(--mute);margin:8px 2px}
+.warn{background:var(--alb);color:var(--al);padding:10px 14px;border-radius:10px;margin-bottom:10px;font-size:14px}
+#lock{position:fixed;inset:0;z-index:50;background:var(--head);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#lock[hidden]{display:none}
+#lock input{max-width:220px;text-align:center;font-size:24px;letter-spacing:8px;background:#fff1;color:#fff;border-color:#fff4}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14px}
+.sumr{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 14px;font-size:14px;line-height:1.5}
+.sumr:last-child{border-bottom:0}.sumr .code{min-width:26px;height:24px;font-size:12px}
+.sumt{flex:1}.sumt b{font-weight:600}.sumt i{font-style:normal;color:var(--mute);margin:0 6px}.sumt .so,.sumt .so b{color:var(--al)}
+.grpbed{font-weight:600;padding:9px 14px;background:var(--fld);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.grpbed button{border:0;background:none;color:var(--td);font-weight:500}
+@media(min-width:620px){.pr{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.pi{grid-column:auto}.pt{grid-column:3;grid-row:1}.pi{grid-row:1;grid-column:2}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="app"></main>
+<div class="mb" id="modal" hidden><div class="md" id="md"></div></div>
+<div id="lock" hidden>
+  <div style="font-size:20px;font-weight:600">ICU Board</div>
+  <div style="opacity:.8">Enter PIN</div>
+  <input type="password" id="pinin" inputmode="numeric" autocomplete="off" maxlength="8">
+  <button class="hb" id="forgot" type="button">Forgot PIN</button>
+</div>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const KEY='icuboard-v1';
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const isoDay=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const dayN=s=>{if(!s)return null;const d=new Date(s+'T00:00');if(isNaN(d))return null;return Math.floor((today0()-d)/864e5)+1};
+const dm=s=>{if(!s)return '';const [y,m,d]=s.split('-');return `${+d}/${+m}`};
+const ago=t=>{const m=(Date.now()-t)/6e4;if(m<1)return 'now';if(m<60)return Math.round(m)+'m ago';if(m<1440)return Math.round(m/60)+'h ago';return Math.round(m/1440)+'d ago'};
+const stamp=t=>{const d=new Date(t);return `${d.getDate()}/${d.getMonth()+1} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))|0;return 'h'+(h>>>0).toString(36)};
+const natural=(a,b)=>String(a.bed).localeCompare(String(b.bed),undefined,{numeric:true});
+
+/* ---------- default parameters ---------- */
+function P(type,spec,a={}){let core=spec[0]==='*';if(core)spec=spec.slice(1);const [name,id]=spec.split('|');return {type,name,id:id||null,core,unit:'',lo:null,hi:null,...a}}
+const N=(s,unit='',lo=null,hi=null)=>P('number',s,{unit,lo,hi});
+const C=(s,o)=>P('choice',s,{options:o});
+const M=(s,o)=>P('multi',s,{options:o});
+const Y=s=>P('yesno',s);const T=s=>P('text',s);const D=s=>P('date',s);
+const L=(s,f)=>P('list',s,{fields:f});
+const K=(s,calc,unit='',lo=null,hi=null)=>P('calc',s,{calc,unit,lo,hi});
+const B=s=>P('bp',s,{unit:'mmHg'});
+const R=(s,ref)=>P('ref',s,{ref});
+const n09=a=>a.map(String);
+const DEF=[
+['A','Airway',[C('*Airway',['Self','ETT','Trach','NIV mask']),T('ETT size / depth'),D('Intubation date'),Y('Difficult airway'),C('Cuff leak',['Present','Absent'])]],
+['B','Breathing',[N('*PaO2|pao2','mmHg',80),N('*FiO2|fio2','%',null,60),K('*P/F|pf','pf','',300),N('*PaCO2','mmHg',35,45),
+ C('*Vent mode',['VC','PC','PRVC','SIMV','PSV','CPAP','APRV','NIV','HFNC','O2 mask','Nasal cannula','Room air']),
+ N('*PEEP|peep','cmH2O'),N('*PS','cmH2O'),N('*Pplat|pplat','cmH2O',null,30),K('*Driving pressure','dp','cmH2O',null,15),
+ Y('*Prone'),N('Prone sessions'),N('*iNO','ppm'),C('*Resp failure type',['Type I','Type II','Mixed']),
+ N('RR','/min',12,25),N('SpO2','%',92),N('Vt|vt','mL'),K('Vt/kg PBW','vtkg','mL/kg',null,8),C('ECMO',['None','VV','VA']),
+ C('Weaning',['Not ready','SBT planned','SBT passed','SBT failed','Extubated']),C('Secretions',['Minimal','Moderate','Copious','Purulent']),T('CXR')]],
+['C','Circulation',[B('*BP|bp'),K('*MAP','map','mmHg',65),N('*HR','bpm',50,110),
+ C('*Rhythm',['SR','Sinus tachy','Sinus brady','AF','Flutter','SVT','VT','Paced','AV block']),N('*Lactate','mmol/L',null,2),
+ L('*Vasopressors / inotropes','Drug:Noradrenaline|Adrenaline|Vasopressin|Dopamine|Dobutamine|Milrinone|Phenylephrine|Other, Dose, Unit:mcg/kg/min|U/min|mg/h|mL/h'),
+ M('*Chronotropic support',['Atropine','Isoprenaline','Transcutaneous pacing','Transvenous pacing','Epicardial pacing']),
+ C('*Shock type',['None','Septic','Cardiogenic','Hypovolemic','Hemorrhagic','Obstructive','Vasoplegic','Mixed']),
+ N('MAP target','mmHg'),N('Troponin','ng/L'),N('BNP','pg/mL'),N('ScvO2','%',70),N('CRT','s',null,3),T('Echo / POCUS'),C('Mechanical support',['None','IABP','Impella','VA-ECMO'])]],
+['D','Disability (neuro)',[C('*RASS',['+4','+3','+2','+1','0','-1','-2','-3','-4','-5']),C('*GCS E|gcse',n09([4,3,2,1])),C('*GCS V|gcsv',['5','4','3','2','1','T']),C('*GCS M|gcsm',n09([6,5,4,3,2,1])),K('*GCS total','gcs'),
+ M('Sedation',['Propofol','Midazolam','Dexmedetomidine','Ketamine','None']),M('Analgesia',['Fentanyl','Morphine','Remifentanil','Paracetamol','Metamizole','None']),
+ N('CPOT','',null,2),C('CAM-ICU',['Negative','Positive','Unable to assess']),T('Pupils'),T('Seizures / EEG'),N('ICP','mmHg',null,22),N('CPP','mmHg',60),Y('Neuromuscular blockade')]],
+['E','Electrolytes / acid–base',[N('*pH','',7.35,7.45),N('*HCO3|hco3','mmol/L',22,26),N('*Na|na','mmol/L',135,145),N('*K','mmol/L',3.5,5),N('*Mg','mg/dL',1.7,2.4),N('*PO4','mg/dL',2.5,4.5),
+ C('*Acid–base disturbance',['None','Metabolic acidosis, high AG','Metabolic acidosis, normal AG','Metabolic alkalosis','Respiratory acidosis','Respiratory alkalosis','Mixed']),
+ N('Cl|cl','mmol/L',98,107),N('iCa','mmol/L',1.12,1.32),N('Albumin|alb','g/dL',3.5,5),N('Base excess','mmol/L',-2,2),K('Anion gap','ag','mmol/L',null,12),K('Anion gap (alb-corrected)','agc','mmol/L',null,12)]],
+['E','Endocrine',[Y('*Steroids'),T('Steroid drug / dose'),T('Thyroid / cortisol')]],
+['F','Fluids (renal)',[N('*Creatinine','mg/dL',null,1.2),N('*U/O','mL/kg/h',0.5),N('*24h balance','mL'),M('*Diuretics',['Furosemide bolus','Furosemide infusion','Acetazolamide','Spironolactone','Thiazide']),
+ N('Urea','mg/dL',null,50),N('Cumulative balance','mL'),C('AKI stage',['None','KDIGO 1','KDIGO 2','KDIGO 3']),C('RRT',['None','CVVHDF','CVVH','CVVHD','IHD','SLED']),T('RRT dose / anticoagulation'),Y('Foley')]],
+['G','Gastro',[N('*AST','U/L',null,40),N('*ALT','U/L',null,40),N('*ALP','U/L',null,120),N('*GGT','U/L',null,60),N('*Bilirubin','mg/dL',null,1.2),N('*Lipase','U/L',null,160),N('*Amylase','U/L',null,100),
+ C('*Nutrition route|nutr',['Oral','NG','NJ','PEG','TPN','NPO']),T('*Nutrition type'),T('*Nutrition add-ons'),C('*Stress ulcer prophylaxis',['None','PPI','H2 blocker']),
+ N('Ammonia','µmol/L',null,50),D('Last bowel movement'),N('NG output','mL'),N('IAP','mmHg',null,12),T('kcal / protein target vs achieved')]],
+['G','Glucose',[C('*Glucose control',['Self','Insulin infusion','SC scale','Basal-bolus']),T('Glucose range 24h')]],
+['H','Hematology',[N('*Hb','g/dL',7),N('*PLT','×10³/µL',100),N('*INR','',null,1.5),N('*PT','s'),N('*PTT','s',25,40),
+ C('*DVT prophylaxis|dvt',['None','Enoxaparin','Heparin SC','Heparin infusion','IPC','Contraindicated']),
+ N('Fibrinogen','mg/dL',150),N('D-dimer'),T('Transfusions 24h'),T('Therapeutic anticoagulation'),Y('HIT suspected')]],
+['I','Infections',[N('*WBC','×10³/µL',4,12),N('*Temp','°C',36,38),N('*PCT','ng/mL',null,0.5),N('*CRP','mg/dL',null,0.5),
+ L('*Cultures','Date:date, Sample:Blood|Urine|Sputum / BAL|Wound|CSF|Line tip|Other, Organism, Susceptibility, Status:Pending|Positive|Negative'),
+ L('*Antibiotics','Drug, Start:date, Planned days:num, Levels / notes'),T('Source control'),C('Isolation',['None','Contact','Droplet','Airborne']),
+ L('*Lines & devices|lines_lines','Type:CVC|Arterial line|Dialysis catheter|PICC|Foley|Chest drain|Other, Site, Inserted:date')]],
+['S','Surgery',[T('*Operation'),D('*Operation date'),L('*Drains','Site, Output mL:num, Character'),C('*Physiotherapy',['None','Respiratory','Mobilisation','Both']),
+ R('*DVT prophylaxis (see H)','dvt'),R('*Nutrition route (see G)','nutr'),T('Wounds'),T('Surgical plan')]],
+['GoC','Family / goals of care',[T('*Treatment limitations'),D('Last family update'),T('Family notes')]],
+['Sk','Skin / mobility',[T('Pressure injuries'),C('Mobility',['Bed-bound','Sitting','Standing','Walking'])]]
+];
+const TPL=[
+['Ventilated',['ETT size / depth','Intubation date','Cuff leak','RR','SpO2','Vt','Vt/kg PBW','Weaning','Secretions','CXR','Sedation','Analgesia','CPOT','CAM-ICU','Neuromuscular blockade']],
+['Shock',['MAP target','Troponin','BNP','ScvO2','CRT','Echo / POCUS','Mechanical support']],
+['Post-op',['Wounds','Surgical plan','IAP','NG output','Last bowel movement']],
+['AKI / RRT',['Urea','Cumulative balance','AKI stage','RRT','RRT dose / anticoagulation','Foley']],
+['Neuro',['Pupils','Seizures / EEG','ICP','CPP','Sedation','CAM-ICU']],
+['Liver / GI',['Albumin','Ammonia','IAP','NG output','Last bowel movement']]
+];
+const DX=`Respiratory: ARDS; Pneumonia – CAP; Pneumonia – HAP; Pneumonia – VAP; COPD exacerbation; Asthma exacerbation; Pulmonary embolism; Cardiogenic pulmonary edema; Aspiration; Pneumothorax; Pleural effusion
+Cardiovascular: Septic shock; Cardiogenic shock; Hemorrhagic shock; Hypovolemic shock; Obstructive shock; ACS – STEMI; ACS – NSTEMI; AF with RVR; Acute heart failure; Post cardiac arrest; Tamponade; Bradyarrhythmia
+Neuro: Ischemic stroke; Intracerebral hemorrhage; Subarachnoid hemorrhage; Traumatic brain injury; Status epilepticus; Delirium; Meningitis / encephalitis; Spinal cord injury; ICU-acquired weakness; Guillain–Barré
+Renal / metabolic: AKI; DKA; HHS; Hyponatremia; Hypernatremia; Hyperkalemia; Hypokalemia; Rhabdomyolysis; Metabolic acidosis; Lactic acidosis
+GI / hepatic: Upper GI bleed; Lower GI bleed; Acute pancreatitis; Acute liver failure; Acute-on-chronic liver failure; Bowel obstruction; Bowel perforation; Mesenteric ischemia; Abdominal compartment syndrome
+Hematology: DIC; TTP / HUS; HIT; Massive transfusion; Febrile neutropenia; Anemia
+Infection: Sepsis – pulmonary; Sepsis – urinary; Sepsis – abdominal; Sepsis – skin / soft tissue; Sepsis – unknown source; CLABSI; C. difficile; Necrotizing fasciitis
+Trauma / surgical / tox: Polytrauma; Post-operative; Burns; Overdose / poisoning; Alcohol withdrawal`;
+
+function seed(){
+  const systems=[],params=[],used=new Set();
+  DEF.forEach((d,i)=>{const sid='s'+i;systems.push({id:sid,code:d[0],name:d[1]});
+    d[2].forEach(p=>{let id=p.id||slug(d[1].split(' ')[0]+'_'+p.name);while(used.has(id))id+='x';used.add(id);params.push({...p,id,sys:sid,hidden:false})})});
+  const byName=n=>params.find(p=>p.name===n)?.id;
+  const templates=TPL.map(t=>({id:uid(),name:t[0],params:t[1].map(byName).filter(Boolean)}));
+  const s={v:1,systems,params,templates,dx:DX,patients:[],set:{theme:'auto',pin:null,openAll:false},ui:{tab:'pat'}};
+  const demo=newPatient({bed:'0',ini:'DEMO',age:'67',sex:'M',wt:'80',ht:'175',admit:isoDay(new Date(Date.now()-4*864e5)),code:'Full code',allergies:'Penicillin (sample)'});
+  demo.dx=[{id:uid(),name:'Septic shock',st:'active'},{id:uid(),name:'ARDS',st:'active'},{id:uid(),name:'Diabetes mellitus type 2',st:'bg'}];
+  demo.todos=[{id:uid(),text:'Call family after rounds'}];
+  const put=(id,x,t)=>{demo.v[id]=demo.v[id]||{h:[]};demo.v[id].h.push({x,t:Date.now()-(t||0)})};
+  put('pao2',68);put('fio2',60);put('peep',12);put('pplat',29);put('bp','98/52');put('breathing_vent_mode','PRVC');
+  put('circulation_lactate',2.1,864e5);put('circulation_lactate',3.8);put('electrolytes_k',5.9);put('airway_airway','ETT');
+  demo.v['circulation_vasopressors_inotropes']={h:[],items:[{Drug:'Noradrenaline',Dose:'0.25',Unit:'mcg/kg/min'}]};
+  demo.v['infections_cultures']={h:[],items:[{Date:isoDay(new Date(Date.now()-2*864e5)),Sample:'Blood','Organism':'','Susceptibility':'',Status:'Pending'}],todo:true,note:'Chase blood cultures'};
+  s.patients.push(demo);
+  return s;
+}
+function newPatient(f){return {id:uid(),bed:'',ini:'',age:'',sex:'',wt:'',ht:'',admit:isoDay(new Date()),code:'Full code',allergies:'',...f,dx:[],todos:[],alerts:[],done:[],extra:[],v:{},arch:false}}
+
+/* ---------- storage ---------- */
+let S,saveOK=true;
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveOK=true}catch(e){saveOK=false}}
+S=load();
+if(!S||!S.params){S=seed();save()}
+(function migrate(){const ls=S.systems.find(x=>x.name==='Lines & devices'),inf=S.systems.find(x=>x.name==='Infections');
+  if(ls&&inf){const mv=S.params.filter(p=>p.sys===ls.id);S.params=S.params.filter(p=>p.sys!==ls.id);mv.forEach(p=>{p.sys=inf.id;if(p.name==='Lines')p.name='Lines & devices'});
+    const idx=S.params.map(p=>p.sys).lastIndexOf(inf.id);S.params.splice(idx+1,0,...mv);S.systems=S.systems.filter(x=>x!==ls);save()}
+  if(S.set&&S.set.openAll==null){S.set.openAll=false;save()}})();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- model ---------- */
+const sysById=id=>S.systems.find(s=>s.id===id);
+const parById=id=>S.params.find(p=>p.id===id);
+const patById=id=>S.patients.find(p=>p.id===id);
+function parseFields(f){return String(f||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf(':');if(i<0)return {n:x,t:'text'};const n=x.slice(0,i).trim(),r=x.slice(i+1).trim();if(r==='date'||r==='num')return {n,t:r};return {n,t:'choice',o:r.split('|').map(s=>s.trim())}})}
+function V(pat,id){return pat.v[id]}
+function latest(pat,id){const v=pat.v[id];if(!v||!v.h||!v.h.length)return null;return v.h[v.h.length-1].x}
+function num(pat,id){const x=latest(pat,id);if(x==null||x==='')return null;const n=parseFloat(x);return isNaN(n)?null:n}
+function pbw(pat){const h=parseFloat(pat.ht);if(!h)return null;const s=(pat.sex||'').toUpperCase();if(s!=='M'&&s!=='F')return null;return (s==='M'?50:45.5)+0.91*(h-152.4)}
+function bpParse(x){const m=String(x||'').match(/(\d+)\s*\/\s*(\d+)/);return m?[+m[1],+m[2]]:null}
+const round=(x,d=0)=>{const f=10**d;return Math.round(x*f)/f};
+function calcVal(p,pat){const g=id=>num(pat,id);
+  switch(p.calc){
+  case 'pf':{const a=g('pao2'),f=g('fio2');if(a==null||!f)return null;return round(a/(f>1?f/100:f))}
+  case 'dp':{const a=g('pplat'),b=g('peep');if(a==null||b==null)return null;return round(a-b,1)}
+  case 'map':{const b=bpParse(latest(pat,'bp'));if(!b)return null;return round((b[0]+2*b[1])/3)}
+  case 'gcs':{const e=g('gcse'),m=g('gcsm'),vr=latest(pat,'gcsv');if(e==null||m==null||vr==null)return null;return vr==='T'?`${e+m}T`:e+m+(+vr)}
+  case 'ag':{const n=g('na'),c=g('cl'),h=g('hco3');if(n==null||c==null||h==null)return null;return round(n-c-h,1)}
+  case 'agc':{const n=g('na'),c=g('cl'),h=g('hco3'),a=g('alb');if(n==null||c==null||h==null||a==null)return null;return round(n-c-h+2.5*(4-a),1)}
+  case 'vtkg':{const v=g('vt'),w=pbw(pat);if(v==null||!w)return null;return round(v/w,1)}
+  }return null}
+const CALCHINT={pf:'PaO2 ÷ FiO2',dp:'Pplat − PEEP',map:'from BP',gcs:'E + V + M',ag:'Na − (Cl + HCO3)',agc:'AG + 2.5 × (4 − albumin)',vtkg:'Vt ÷ PBW (needs height & sex)'};
+function nval(p,pat){if(p.type==='calc'){const c=calcVal(p,pat);return typeof c==='number'?c:null}if(p.type==='number')return num(pat,p.id);return null}
+function hasVal(pat,p){if(p.type==='calc')return calcVal(p,pat)!=null;if(p.type==='ref')return false;if(p.type==='list')return !!(V(pat,p.id)?.items?.length);const x=latest(pat,p.id);return !(x==null||x===''||(Array.isArray(x)&&!x.length))}
+function auto(p,pat){const x=nval(p,pat);if(x==null)return false;return (p.lo!=null&&p.lo!==''&&x<+p.lo)||(p.hi!=null&&p.hi!==''&&x>+p.hi)}
+function eff(p,pat){const v=V(pat,p.id);if(v&&typeof v.ov==='boolean')return v.ov;return auto(p,pat)}
+function fmtItem(fields,it){return fields.map(f=>{const x=it[f.n];if(x==null||x==='')return '';if(f.t==='date'){const n=dayN(x);return `${f.n} ${dm(x)}${n?` (day ${n})`:''}`}return x}).filter(Boolean).join(' · ')}
+function fmt(p,pat){
+  if(p.type==='calc'){const c=calcVal(p,pat);return c==null?'—':c+(p.unit?' '+p.unit:'')}
+  if(p.type==='ref'){const r=parById(p.ref);return r?fmt(r,pat):'—'}
+  if(p.type==='list'){const it=V(pat,p.id)?.items||[];if(!it.length)return '—';const f=parseFields(p.fields);return it.map(i=>fmtItem(f,i)).join('; ')}
+  const x=latest(pat,p.id);if(x==null||x===''||(Array.isArray(x)&&!x.length))return '—';
+  if(p.type==='date'){const n=dayN(x);return dm(x)+(n?` · day ${n}`:'')}
+  if(Array.isArray(x))return x.join(', ');
+  return x+(p.type==='number'&&p.unit?' '+p.unit:'');
+}
+const visParams=()=>S.params.filter(p=>!p.hidden);
+function shown(pat,p){return p.core||pat.extra.includes(p.id)||hasVal(pat,p)}
+function alertsOf(pat){const out=visParams().filter(p=>p.type!=='ref'&&eff(p,pat)).map(p=>({p,text:`${p.name}: ${fmt(p,pat)}`,note:V(pat,p.id)?.note||''}));return out}
+function todosOf(pat){return visParams().filter(p=>p.type!=='ref'&&V(pat,p.id)?.todo).map(p=>({p,text:`${p.name}: ${fmt(p,pat)}`,note:V(pat,p.id)?.note||''}))}
+function ensure(pat,id){return pat.v[id]=pat.v[id]||{h:[]}}
+function setVal(pat,p,x){const v=ensure(pat,p.id);const last=v.h.length?v.h[v.h.length-1].x:null;if(JSON.stringify(last)===JSON.stringify(x))return false;
+  if(x===''||(Array.isArray(x)&&!x.length))x=null;
+  v.h.push({x,t:Date.now()});if(v.h.length>200)v.h.shift();delete v.ov;save();return true}
+const active=()=>S.patients.filter(p=>!p.arch).sort(natural);
+
+/* ---------- UI shell ---------- */
+let toastT;
+function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2200)}
+function openModal(html){$('#md').innerHTML=html;$('#modal').hidden=false;const f=$('#md [autofocus]');if(f)setTimeout(()=>f.focus(),50)}
+function closeModal(){$('#modal').hidden=true;$('#md').innerHTML=''}
+let askCb=null;
+function ask(msg,ok,cb,danger=true){askCb=cb;openModal(`<h3>${esc(msg)}</h3><div class="acts"><button class="btn" data-act="close">Cancel</button><button class="btn ${danger?'d':'p'}" data-act="askok">${esc(ok)}</button></div>`)}
+function applyTheme(){const t=S.set.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else if(document.documentElement.dataset.theme&&document.documentElement.dataset.byapp)delete document.documentElement.dataset.theme;document.documentElement.dataset.byapp=1}
+function setTop(title,left='',right=''){$('#top').innerHTML=`${left}<h1>${title}</h1>${right}`}
+const backBtn=to=>`<button class="hb" data-act="nav" data-to="${to}" aria-label="Back">‹</button>`;
+const openSys={};
+
+/* ---------- router ---------- */
+function route(){const h=location.hash.slice(1);closeModal();
+  if(h.startsWith('p-')){const p=patById(h.slice(2));if(p)return renderPatient(p)}
+  if(h==='settings')return renderSettings();
+  if(h==='params')return renderParams();
+  if(h==='templates')return renderTemplates();
+  if(h==='archive')return renderArchive();
+  renderHome()}
+window.addEventListener('hashchange',route);
+const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+
+/* ---------- home ---------- */
+function renderHome(){
+  setTop('ICU Board','',`<button class="hb" data-act="nav" data-to="settings" aria-label="Settings">Settings</button>`);
+  const pts=active();const tab=S.ui.tab||'pat';
+  const nA=pts.reduce((s,p)=>s+alertsOf(p).length+(p.alerts||[]).length,0),nT=pts.reduce((s,p)=>s+todosOf(p).length+p.todos.length,0);
+  let h=saveOK?'':`<div class="warn">This browser is not saving data. Export a backup from Settings.</div>`;
+  h+=`<div class="tabs"><button class="${tab==='pat'?'on':''}" data-act="tab" data-t="pat">Patients<span class="n">${pts.length}</span></button><button class="${tab==='al'?'on':''}" data-act="tab" data-t="al">Alerts<span class="n">${nA}</span></button><button class="${tab==='td'?'on':''}" data-act="tab" data-t="td">To-do<span class="n">${nT}</span></button></div>`;
+  if(!pts.length)h+=`<div class="card"><b>No patients yet.</b><div class="sub">Tap “+ Patient” to admit the first one.</div></div>`;
+  if(tab==='pat')h+=pts.map(p=>{const al=[...alertsOf(p).map(a=>a.text),...(p.alerts||[]).map(a=>a.text)],td=todosOf(p).length+p.todos.length,dx=p.dx.filter(d=>d.st==='active').map(d=>d.name);const n=dayN(p.admit);
+    return `<button class="card pc" data-act="nav" data-to="p-${p.id}"><h3><span class="bed">Bed ${esc(p.bed)}</span> · ${esc(p.ini)} <span class="sub">${esc(p.age)}${esc(p.sex)}${n?` · ICU day ${n}`:''}</span>${p.code&&p.code!=='Full code'?`<span class="badge r">${esc(p.code)}</span>`:''}</h3>
+    ${dx.length?`<div class="dxl">${esc(dx.join(', '))}</div>`:''}
+    <div class="chips">${al.slice(0,5).map(a=>`<span class="chip a">${esc(a)}</span>`).join('')}${al.length>5?`<span class="chip a">+${al.length-5}</span>`:''}${td?`<span class="chip t">${td} to-do</span>`:''}${!al.length&&!td?'<span class="chip">No alerts or to-dos</span>':''}</div></button>`}).join('');
+  if(tab==='al')h+=pts.map(p=>{const it=[...alertsOf(p).map(a=>`<div class="it"><div class="tx"><button class="lnk" style="border:0;background:none;padding:0;text-align:left" data-act="goto" data-pt="${p.id}" data-p="${a.p.id}">⚠ ${esc(a.text)}</button>${a.note?`<small>${esc(a.note)}</small>`:''}</div></div>`),...(p.alerts||[]).map(a=>`<div class="it"><div class="tx">⚠ ${esc(a.text)}</div></div>`)];if(!it.length)return '';
+    return `<div class="sec al"><div class="grpbed"><span>Bed ${esc(p.bed)} · ${esc(p.ini)}</span><button data-act="nav" data-to="p-${p.id}">Open</button></div>${it.join('')}</div>`}).join('')||(pts.length?`<div class="card sub">No alerts.</div>`:'');
+  if(tab==='td')h+=pts.map(p=>{const it=[...todosOf(p).map(a=>todoItem(p,a.text,a.note,`data-p="${a.p.id}"`)),...p.todos.map(t=>todoItem(p,t.text,'',`data-tid="${t.id}"`))];if(!it.length)return '';
+    return `<div class="sec tdo"><div class="grpbed"><span>Bed ${esc(p.bed)} · ${esc(p.ini)}</span><button data-act="nav" data-to="p-${p.id}">Open</button></div>${it.join('')}</div>`}).join('')||(pts.length?`<div class="card sub">Nothing to do.</div>`:'');
+  h+=`<button class="fab" data-act="addpat">+ Patient</button>`;
+  $('#app').innerHTML=h;
+}
+const todoItem=(p,text,note,attr)=>`<div class="it"><button class="ck" data-act="tdone" data-pt="${p.id}" ${attr} aria-label="Mark done"></button><div class="tx">${esc(text)}${note?`<small>${esc(note)}</small>`:''}</div></div>`;
+
+/* ---------- patient ---------- */
+let cur=null;
+function renderPatient(p){cur=p;if(!openSys[p.id]){openSys[p.id]=new Set();if(S.set.openAll)S.systems.forEach(s=>openSys[p.id].add(s.id))}
+  setTop(`Bed ${esc(p.bed)} · ${esc(p.ini)}`,backBtn('home'),`<button class="hb" data-act="patmenu">Menu</button>`);
+  const n=dayN(p.admit);
+  let h=`<div class="card ph"><div class="grow"><h2><span class="bed">Bed ${esc(p.bed)}</span> · ${esc(p.ini)}${p.code?`<span class="badge ${p.code!=='Full code'?'r':''}">${esc(p.code)}</span>`:''}</h2>
+  <div class="sub">${[p.age&&p.age+(p.sex||''),p.wt&&p.wt+' kg',p.ht&&p.ht+' cm',n&&'ICU day '+n,p.admit&&'admitted '+dm(p.admit)].filter(Boolean).map(esc).join(' · ')}</div>
+  ${p.allergies?`<div class="allg">Allergies: ${esc(p.allergies)}</div>`:''}</div><button class="btn s" data-act="editpat">Edit</button></div>
+  <div id="lists"></div><div id="dxbox"></div><div id="sumbox"></div>`;
+  h+=S.systems.map(s=>{const ps=S.params.filter(x=>x.sys===s.id&&!x.hidden);if(!ps.length)return '';
+    return `<details class="sys" data-s="${s.id}" ${openSys[p.id].has(s.id)?'open':''}><summary><span class="code">${esc(s.code)}</span><span class="sn">${esc(s.name)}</span><span class="cnt" id="c-${s.id}"></span></summary><div id="b-${s.id}"></div></details>`}).join('');
+  $('#app').innerHTML=h;
+  renderLists();renderDx();renderSummary();S.systems.forEach(s=>{sysCount(s);if(openSys[p.id].has(s.id))renderSysBody(s)});
+}
+function renderLists(){const p=cur,al=alertsOf(p),td=todosOf(p);
+  const alH=al.map(a=>`<div class="it"><div class="tx"><button style="border:0;background:none;padding:0;text-align:left;font-weight:500" data-act="goto" data-pt="${p.id}" data-p="${a.p.id}">${esc(a.text)}</button><small>${esc(sysById(a.p.sys)?.name||'')}${a.note?' · '+esc(a.note):''}</small></div><button class="x" data-act="unal" data-p="${a.p.id}" aria-label="Remove alert">×</button></div>`).join('')
+   +(p.alerts||[]).map(a=>`<div class="it"><div class="tx">${esc(a.text)}</div><button class="x" data-act="delfa" data-id="${a.id}" aria-label="Remove">×</button></div>`).join('');
+  const tdH=td.map(a=>todoItem(p,a.text,a.note,`data-p="${a.p.id}"`)).join('')+p.todos.map(t=>todoItem(p,t.text,'',`data-tid="${t.id}"`)).join('');
+  const recent=(p.done||[]).filter(d=>Date.now()-d.t<36*36e5);
+  $('#lists').innerHTML=`<div class="sec al"><h4>⚠ Alerts <span class="cnt" style="color:inherit">${al.length+(p.alerts||[]).length}</span></h4>${alH||'<div class="empty">No alerts.</div>'}
+  <form class="addrow" data-form="fa"><input type="text" name="t" placeholder="Add free-text alert" aria-label="Add free-text alert"><button class="btn s">Add</button></form></div>
+  <div class="sec tdo"><h4>To-do <span class="cnt" style="color:inherit">${td.length+p.todos.length}</span></h4>${tdH||'<div class="empty">Nothing to do.</div>'}
+  <form class="addrow" data-form="ft"><input type="text" name="t" placeholder="Add free-text to-do" aria-label="Add free-text to-do"><button class="btn s">Add</button></form>
+  ${recent.length?`<details style="padding:0 14px 10px"><summary class="sub" style="padding:6px 0;cursor:pointer">Done in last 36 h (${recent.length})</summary>${recent.slice().reverse().map(d=>`<div class="sub" style="padding:3px 0">✓ ${esc(d.text)} <span style="opacity:.7">· ${stamp(d.t)}</span></div>`).join('')}</details>`:''}</div>`;
+}
+function renderSummary(){const p=cur;const rows=S.systems.map(s=>{const ps=S.params.filter(x=>x.sys===s.id&&!x.hidden&&x.type!=='ref'&&hasVal(p,x));if(!ps.length)return '';
+  return `<button class="sumr" data-act="opensys" data-s="${s.id}"><span class="code">${esc(s.code)}</span><span class="sumt">${ps.map(x=>`<span class="${auto(x,p)?'so':''}">${esc(x.name)} <b>${esc(fmt(x,p))}</b></span>`).join('<i>·</i>')}</span></button>`}).join('');
+  $('#sumbox').innerHTML=`<div class="sec"><h4>Summary — all entered values</h4>${rows||'<div class="empty">No values entered yet.</div>'}</div>`}
+function renderDx(){const p=cur,a=p.dx.filter(d=>d.st==='active'),b=p.dx.filter(d=>d.st==='bg'),r=p.dx.filter(d=>d.st==='res');
+  const c=(d,cl)=>`<button class="dxc ${cl}" data-act="dxmenu" data-id="${d.id}">${esc(d.name)}</button>`;
+  $('#dxbox').innerHTML=`<div class="sec"><h4>Active diagnoses<span class="sp" style="flex:1"></span><button class="btn s" data-act="dxadd">+ Add</button></h4><div class="dxwrap">
+  <div class="pick">${a.map(d=>c(d,'act')).join('')||'<span class="sub">None yet.</span>'}</div>
+  ${b.length?`<div><div class="lab">Background</div><div class="pick">${b.map(d=>c(d,'')).join('')}</div></div>`:''}
+  ${r.length?`<details><summary class="sub" style="cursor:pointer">Resolved (${r.length})</summary><div class="pick" style="margin-top:6px">${r.map(d=>c(d,'')).join('')}</div></details>`:''}</div></div>`;
+}
+function sysCount(s){const p=cur,ps=S.params.filter(x=>x.sys===s.id&&!x.hidden&&x.type!=='ref');const f=ps.filter(x=>hasVal(p,x)).length,a=ps.filter(x=>eff(x,p)).length,t=ps.filter(x=>V(p,x.id)?.todo).length;
+  const el=$('#c-'+s.id);if(el)el.innerHTML=`${a?`<b>${a} ⚠</b> · `:''}${t?`${t} to-do · `:''}${f}/${ps.length}`}
+function renderSysBody(s){const p=cur,ps=S.params.filter(x=>x.sys===s.id&&!x.hidden);const vis=ps.filter(x=>shown(p,x)),rest=ps.filter(x=>!shown(p,x));
+  $('#b-'+s.id).innerHTML=vis.map(x=>rowHtml(x)).join('')+`<div class="more">${rest.length?`<button class="btn s" data-act="more" data-s="${s.id}">+ More parameters (${rest.length})</button> `:''}<button class="btn s" data-act="newparam" data-s="${s.id}">+ New parameter</button></div>`}
+function rowHtml(x){const p=cur,v=V(p,x.id)||{},o=eff(x,p);let inp='',meta=[];
+  const isOut=auto(x,p);
+  switch(x.type){
+  case 'number':inp=`<input type="number" step="any" data-ch="num" data-p="${x.id}" value="${esc(latest(p,x.id)??'')}" aria-label="${esc(x.name)}">`;break;
+  case 'text':inp=`<input type="text" data-ch="txt" data-p="${x.id}" value="${esc(latest(p,x.id)??'')}" aria-label="${esc(x.name)}">`;break;
+  case 'date':{const d=latest(p,x.id),n=dayN(d);inp=`<div class="bp"><input type="date" data-ch="txt" data-p="${x.id}" value="${esc(d??'')}" aria-label="${esc(x.name)}">${n?`<b style="white-space:nowrap">day ${n}</b>`:''}</div>`;break}
+  case 'choice':{const c=latest(p,x.id);inp=`<select data-ch="txt" data-p="${x.id}" aria-label="${esc(x.name)}"><option value="">—</option>${(x.options||[]).map(op=>`<option ${op===c?'selected':''}>${esc(op)}</option>`).join('')}${c&&!(x.options||[]).includes(c)?`<option selected>${esc(c)}</option>`:''}</select>`;break}
+  case 'multi':{const c=latest(p,x.id)||[];inp=`<div class="seg">${(x.options||[]).map((op,i)=>`<button class="${c.includes(op)?'on':''}" data-act="mt" data-p="${x.id}" data-i="${i}">${esc(op)}</button>`).join('')}</div>`;break}
+  case 'yesno':{const c=latest(p,x.id);inp=`<div class="seg">${['Yes','No'].map(op=>`<button class="${c===op?'on':''}" data-act="yn" data-p="${x.id}" data-o="${op}">${op}</button>`).join('')}</div>`;break}
+  case 'bp':{const b=bpParse(latest(p,x.id))||['',''];inp=`<div class="bp"><input type="number" data-ch="bp" data-k="s" data-p="${x.id}" value="${b[0]}" placeholder="Sys" aria-label="Systolic"><span>/</span><input type="number" data-ch="bp" data-k="d" data-p="${x.id}" value="${b[1]}" placeholder="Dia" aria-label="Diastolic"></div>`;break}
+  case 'calc':inp=`<div class="cv ${isOut?'out':''}">${esc(fmt(x,p))}<small>${esc(CALCHINT[x.calc]||'calculated')}</small></div>`;break;
+  case 'ref':{const r=parById(x.ref);inp=`<div class="cv">${esc(r?fmt(r,p):'—')}<small>entered in ${esc(r?sysById(r.sys)?.name:'')}</small></div>`;break}
+  case 'list':{const f=parseFields(x.fields),it=v.items||[];inp=`<div class="li">${it.map((i,k)=>`<button class="row" data-act="liedit" data-p="${x.id}" data-i="${k}">${esc(fmtItem(f,i)||'(empty)')}</button>`).join('')}<div><button class="btn s" data-act="liedit" data-p="${x.id}" data-i="-1">+ Add</button></div></div>`;break}
+  }
+  if(x.type==='number'){const hs=(v.h||[]).filter(e=>e.x!=null&&e.x!=='').slice(-4);if(hs.length>1)meta.push(hs.map(e=>esc(e.x)).join(' → '))}
+  if(v.h&&v.h.length&&['number','text','choice','multi','yesno','bp','date'].includes(x.type)&&hasVal(p,x))meta.push(ago(v.h[v.h.length-1].t));
+  if((x.lo!=null&&x.lo!=='')||(x.hi!=null&&x.hi!==''))if(['number','calc'].includes(x.type))meta.push(`range ${x.lo??''}–${x.hi??''}`);
+  if(v.note)meta.push(`<span class="nt">${esc(v.note)}</span>`);
+  const tg=x.type==='ref'?'':`<button class="tg a ${o?'on':''}" data-act="ta" data-p="${x.id}" aria-pressed="${o}">Alert</button><button class="tg t ${v.todo?'on':''}" data-act="tt" data-p="${x.id}" aria-pressed="${!!v.todo}">To-do</button>`;
+  return `<div class="pr ${isOut&&x.type==='number'?'out':''}" id="r-${x.id}"><div class="pn"><button class="lnk" data-act="hist" data-p="${x.id}">${esc(x.name)}</button>${x.unit&&x.type!=='bp'?`<span class="u">${esc(x.unit)}</span>`:''}</div>
+  <div class="pi">${inp}</div><div class="pt">${tg}</div>${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}</div>`}
+function refreshAfter(changed){const p=cur;
+  const ids=new Set([changed,...S.params.filter(x=>x.type==='calc'||x.type==='ref').map(x=>x.id)]);
+  ids.forEach(id=>{const el=$('#r-'+id);if(!el)return;const x=parById(id);const tmp=document.createElement('div');tmp.innerHTML=rowHtml(x);const nw=tmp.firstElementChild;
+    if(el.contains(document.activeElement)&&document.activeElement.matches('input,select')){el.className=nw.className;el.querySelector('.pt').replaceWith(nw.querySelector('.pt'));const om=el.querySelector('.meta'),nm=nw.querySelector('.meta');if(om)om.remove();if(nm)el.append(nm)}
+    else el.replaceWith(nw)});
+  renderLists();renderSummary();S.systems.forEach(sysCount)}
+
+/* ---------- actions ---------- */
+const act={};
+act.nav=b=>go(b.dataset.to);
+act.close=()=>closeModal();
+act.askok=()=>{const c=askCb;askCb=null;closeModal();c&&c()};
+act.opensys=b=>{const d=$(`details[data-s="${b.dataset.s}"]`);if(!d)return;if(!d.open)d.open=true;setTimeout(()=>d.scrollIntoView({block:'start'}),40)};
+act.openall=()=>{S.set.openAll=!S.set.openAll;save();renderSettings()};
+act.tab=b=>{S.ui.tab=b.dataset.t;save();renderHome()};
+act.goto=b=>{const p=patById(b.dataset.pt),x=parById(b.dataset.p);if(!p||!x)return;openSys[p.id]=openSys[p.id]||new Set();openSys[p.id].add(x.sys);
+  const after=()=>{const el=$('#r-'+x.id);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash')}};
+  if(cur===p&&location.hash==='#p-'+p.id){const d=$(`details[data-s="${x.sys}"]`);if(d&&!d.open){d.open=true}else after();setTimeout(after,30)}else{go('p-'+p.id);setTimeout(after,60)}};
+act.tdone=b=>{const p=patById(b.dataset.pt);if(!p)return;let text;
+  if(b.dataset.p){const x=parById(b.dataset.p),v=V(p,x.id);text=`${x.name}: ${fmt(x,p)}${v.note?' — '+v.note:''}`;v.todo=false}
+  else{const t=p.todos.find(t=>t.id===b.dataset.tid);if(!t)return;text=t.text;p.todos=p.todos.filter(z=>z!==t)}
+  p.done=p.done||[];p.done.push({text,t:Date.now()});if(p.done.length>100)p.done.shift();save();
+  if(location.hash.startsWith('#p-')){renderLists();if(b.dataset.p)refreshAfter(b.dataset.p)}else renderHome();toast('Done')};
+act.unal=b=>{const x=parById(b.dataset.p);ensure(cur,x.id).ov=false;save();refreshAfter(x.id)};
+act.delfa=b=>{cur.alerts=(cur.alerts||[]).filter(a=>a.id!==b.dataset.id);save();renderLists()};
+act.ta=b=>{const x=parById(b.dataset.p),v=ensure(cur,x.id);v.ov=!eff(x,cur);save();refreshAfter(x.id)};
+act.tt=b=>{const x=parById(b.dataset.p),v=ensure(cur,x.id);v.todo=!v.todo;save();refreshAfter(x.id)};
+act.mt=b=>{const x=parById(b.dataset.p),op=x.options[+b.dataset.i];let c=[...(latest(cur,x.id)||[])];c=c.includes(op)?c.filter(z=>z!==op):[...c,op];setVal(cur,x,c);refreshAfter(x.id)};
+act.yn=b=>{const x=parById(b.dataset.p);const c=latest(cur,x.id);setVal(cur,x,c===b.dataset.o?null:b.dataset.o);refreshAfter(x.id)};
+act.more=b=>{const s=sysById(b.dataset.s),p=cur;const ps=S.params.filter(x=>x.sys===s.id&&!x.hidden&&!x.core&&!hasVal(p,x));
+  openModal(`<h3>${esc(s.name)} — show for this patient</h3><div class="cbl">${ps.map(x=>`<label><input type="checkbox" value="${x.id}" ${p.extra.includes(x.id)?'checked':''}>${esc(x.name)}${x.unit?` <span class="u">${esc(x.unit)}</span>`:''}</label>`).join('')||'<div class="sub">All parameters are already shown.</div>'}</div>
+  <div class="acts"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="moreok" data-s="${s.id}">Apply</button></div>`)};
+act.moreok=b=>{const p=cur;const boxes=[...document.querySelectorAll('#md input[type=checkbox]')];boxes.forEach(c=>{p.extra=p.extra.filter(i=>i!==c.value);if(c.checked)p.extra.push(c.value)});save();closeModal();renderSysBody(sysById(b.dataset.s));sysCount(sysById(b.dataset.s))};
+act.hist=b=>{const x=parById(b.dataset.p),p=cur,v=V(p,x.id)||{h:[]};const hs=(v.h||[]).map((e,i)=>({e,i})).filter(o=>o.e.x!=null).reverse();
+  openModal(`<h3>${esc(x.name)}</h3><div class="sub" style="margin-bottom:10px">${esc(sysById(x.sys)?.name)}${x.unit?' · '+esc(x.unit):''}${x.type==='number'||x.type==='calc'?` · range ${esc(x.lo??'')}–${esc(x.hi??'')}`:''}</div>
+  ${['calc','ref','list'].includes(x.type)?'':`<div class="lab">History</div><ul class="hl">${hs.map(o=>`<li><span><b>${esc(Array.isArray(o.e.x)?o.e.x.join(', '):o.e.x)}</b> <span class="sub">${stamp(o.e.t)}</span></span><button class="x" data-act="hdel" data-p="${x.id}" data-i="${o.i}" aria-label="Delete entry">×</button></li>`).join('')||'<li class="sub">No values yet.</li>'}</ul>`}
+  <div class="lab" style="margin-top:12px">Note (shown in alert / to-do lists)</div><textarea id="hnote">${esc(v.note||'')}</textarea>
+  <div class="acts"><button class="btn s" data-act="editparam" data-p="${x.id}">Edit parameter</button><span class="sp"></span><button class="btn" data-act="close">Close</button><button class="btn p" data-act="hnote" data-p="${x.id}">Save note</button></div>`)};
+act.hdel=b=>{const x=parById(b.dataset.p),v=V(cur,x.id);v.h.splice(+b.dataset.i,1);save();act.hist(b);refreshAfter(x.id)};
+act.hnote=b=>{const x=parById(b.dataset.p);ensure(cur,x.id).note=$('#hnote').value.trim();save();closeModal();refreshAfter(x.id)};
+act.liedit=b=>{const x=parById(b.dataset.p),i=+b.dataset.i,f=parseFields(x.fields),it=i>=0?(V(cur,x.id)?.items||[])[i]||{}:{};
+  openModal(`<h3>${esc(x.name)}</h3><div class="fg">${f.map((fd,k)=>`<div class="w"><div class="lab">${esc(fd.n)}</div>${fd.t==='choice'?`<select data-k="${k}"><option value=""></option>${fd.o.map(o=>`<option ${it[fd.n]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-k="${k}" type="${fd.t==='date'?'date':fd.t==='num'?'number':'text'}" ${fd.t==='num'?'step="any"':''} value="${esc(it[fd.n]??'')}">`}</div>`).join('')}</div>
+  <div class="acts">${i>=0?`<button class="btn d" data-act="lidel" data-p="${x.id}" data-i="${i}">Delete</button>`:''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="lisave" data-p="${x.id}" data-i="${i}">Save</button></div>`)};
+act.lisave=b=>{const x=parById(b.dataset.p),i=+b.dataset.i,f=parseFields(x.fields),o={};document.querySelectorAll('#md [data-k]').forEach(e=>{o[f[+e.dataset.k].n]=e.value.trim()});const v=ensure(cur,x.id);v.items=v.items||[];if(i>=0)v.items[i]=o;else v.items.push(o);delete v.ov;save();closeModal();refreshAfter(x.id)};
+act.lidel=b=>{const x=parById(b.dataset.p);V(cur,x.id).items.splice(+b.dataset.i,1);save();closeModal();refreshAfter(x.id)};
+/* patient admin */
+function patForm(p,isNew){return `<h3>${isNew?'Admit patient':'Edit patient'}</h3><div class="fg">
+  <div><div class="lab">Bed</div><input type="text" id="f-bed" value="${esc(p.bed)}" autofocus></div><div><div class="lab">Initials</div><input type="text" id="f-ini" value="${esc(p.ini)}"></div>
+  <div><div class="lab">Age</div><input type="number" id="f-age" value="${esc(p.age)}"></div><div><div class="lab">Sex</div><select id="f-sex"><option></option><option ${p.sex==='M'?'selected':''}>M</option><option ${p.sex==='F'?'selected':''}>F</option></select></div>
+  <div><div class="lab">Weight (kg)</div><input type="number" step="any" id="f-wt" value="${esc(p.wt)}"></div><div><div class="lab">Height (cm)</div><input type="number" id="f-ht" value="${esc(p.ht)}"></div>
+  <div><div class="lab">Admission date</div><input type="date" id="f-admit" value="${esc(p.admit)}"></div><div><div class="lab">Code status</div><select id="f-code">${['Full code','DNR','DNI','DNR / DNI','Limitations'].map(c=>`<option ${p.code===c?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div class="w"><div class="lab">Allergies</div><input type="text" id="f-allergies" value="${esc(p.allergies)}"></div>
+  ${isNew?`<div class="w"><div class="lab">Template (adds parameters)</div><div class="pick">${S.templates.map(t=>`<label class="dxc"><input type="checkbox" value="${t.id}" class="tplc"> ${esc(t.name)}</label>`).join('')}</div></div>`:''}</div>
+  <div class="acts">${isNew?'':`<button class="btn d" data-act="archpat">Discharge / archive</button>`}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="${isNew?'savenew':'savepat'}">Save</button></div>`}
+function readPat(p){['bed','ini','age','sex','wt','ht','admit','code','allergies'].forEach(k=>p[k]=$('#f-'+k).value.trim());return p}
+act.addpat=()=>openModal(patForm(newPatient({}),true));
+act.savenew=()=>{const p=readPat(newPatient({}));if(!p.bed&&!p.ini){toast('Enter bed or initials');return}
+  document.querySelectorAll('.tplc:checked').forEach(c=>{const t=S.templates.find(t=>t.id===c.value);t&&t.params.forEach(id=>{if(!p.extra.includes(id))p.extra.push(id)})});
+  S.patients.push(p);save();closeModal();go('p-'+p.id)};
+act.editpat=()=>openModal(patForm(cur,false));
+act.savepat=()=>{readPat(cur);save();closeModal();renderPatient(cur)};
+act.archpat=()=>ask(`Archive Bed ${cur.bed} · ${cur.ini}?`,'Archive',()=>{cur.arch=true;cur.archAt=Date.now();save();go('home');toast('Archived — restore from Settings')});
+act.patmenu=()=>openModal(`<h3>Bed ${esc(cur.bed)} · ${esc(cur.ini)}</h3><div style="display:flex;flex-direction:column;gap:8px">
+  <button class="btn" data-act="tplapply">Apply template…</button><button class="btn" data-act="expand">Expand all systems</button><button class="btn" data-act="collapse">Collapse all systems</button><button class="btn" data-act="editpat">Edit patient details</button><button class="btn d" data-act="archpat">Discharge / archive</button></div><div class="acts"><button class="btn" data-act="close">Close</button></div>`);
+act.expand=()=>{S.systems.forEach(s=>openSys[cur.id].add(s.id));closeModal();renderPatient(cur)};
+act.collapse=()=>{openSys[cur.id].clear();closeModal();renderPatient(cur)};
+act.tplapply=()=>openModal(`<h3>Apply template</h3><div style="display:flex;flex-direction:column;gap:8px">${S.templates.map(t=>`<button class="btn" data-act="tplgo" data-id="${t.id}">${esc(t.name)} <span class="sub">(${t.params.length})</span></button>`).join('')||'<div class="sub">No templates. Create them in Settings.</div>'}</div><div class="acts"><button class="btn" data-act="close">Cancel</button></div>`);
+act.tplgo=b=>{const t=S.templates.find(t=>t.id===b.dataset.id);t.params.forEach(id=>{if(!cur.extra.includes(id))cur.extra.push(id);const x=parById(id);if(x)openSys[cur.id].add(x.sys)});save();closeModal();renderPatient(cur);toast(`${t.name} applied`)};
+/* diagnoses */
+let dxSt='active';
+const dxGroups=()=>S.dx.split('\n').map(l=>{const i=l.indexOf(':');return i<0?null:{g:l.slice(0,i).trim(),items:l.slice(i+1).split(';').map(s=>s.trim()).filter(Boolean)}}).filter(Boolean);
+function dxPicker(q=''){const ql=q.toLowerCase(),have=new Set(cur.dx.map(d=>d.name.toLowerCase()));
+  return dxGroups().map(g=>{const it=g.items.filter(i=>!ql||i.toLowerCase().includes(ql));if(!it.length)return '';return `<div class="grp">${esc(g.g)}</div><div class="pick">${it.map(i=>`<button class="dxc ${have.has(i.toLowerCase())?'act':''}" data-act="dxpick" data-n="${esc(i)}">${esc(i)}</button>`).join('')}</div>`}).join('')}
+act.dxadd=()=>{dxSt='active';openModal(`<h3>Add diagnosis</h3><div class="seg" style="margin-bottom:10px"><button class="on" data-act="dxst" data-s="active">Active</button><button data-act="dxst" data-s="bg">Background</button></div>
+  <div class="addrow" style="padding:0 0 6px"><input type="search" id="dxq" placeholder="Search or type your own" autofocus><button class="btn p" data-act="dxcustom">Add</button></div><div id="dxlist">${dxPicker()}</div><div class="acts"><button class="btn" data-act="close">Done</button></div>`)};
+act.dxst=b=>{dxSt=b.dataset.s;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+const addDx=n=>{n=n.trim();if(!n)return;if(cur.dx.some(d=>d.name.toLowerCase()===n.toLowerCase())){toast('Already listed');return}cur.dx.push({id:uid(),name:n,st:dxSt});save();renderDx();toast('Added: '+n)};
+act.dxpick=b=>{addDx(b.dataset.n);b.classList.add('act')};
+act.dxcustom=()=>{const q=$('#dxq');addDx(q.value);q.value='';$('#dxlist').innerHTML=dxPicker()};
+act.dxmenu=b=>{const d=cur.dx.find(d=>d.id===b.dataset.id);openModal(`<h3>${esc(d.name)}</h3><div style="display:flex;flex-direction:column;gap:8px">${[['active','Active'],['bg','Background'],['res','Resolved']].map(([k,l])=>`<button class="btn ${d.st===k?'p':''}" data-act="dxset" data-id="${d.id}" data-s="${k}">${l}</button>`).join('')}<button class="btn d" data-act="dxdel" data-id="${d.id}">Remove</button></div><div class="acts"><button class="btn" data-act="close">Close</button></div>`)};
+act.dxset=b=>{cur.dx.find(d=>d.id===b.dataset.id).st=b.dataset.s;save();closeModal();renderDx()};
+act.dxdel=b=>{cur.dx=cur.dx.filter(d=>d.id!==b.dataset.id);save();closeModal();renderDx()};
+
+/* ---------- parameter editor ---------- */
+const TYPES=[['number','Number'],['text','Text'],['choice','Pick one'],['multi','Pick several'],['yesno','Yes / No'],['date','Date (day counter)'],['list','List of entries'],['bp','Blood pressure']];
+function paramForm(x,isNew){const fixed=x.type==='calc'||x.type==='ref';
+  return `<h3>${isNew?'New parameter':'Edit parameter'}</h3><div class="fg">
+  <div class="w"><div class="lab">Name</div><input type="text" id="pf-name" value="${esc(x.name)}" ${isNew?'autofocus':''}></div>
+  <div><div class="lab">System</div><select id="pf-sys">${S.systems.map(s=>`<option value="${s.id}" ${s.id===x.sys?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></div>
+  <div><div class="lab">Type</div>${fixed?`<input type="text" disabled value="${x.type==='calc'?'Calculated':'Linked'}">`:`<select id="pf-type">${TYPES.map(([k,l])=>`<option value="${k}" ${x.type===k?'selected':''}>${l}</option>`).join('')}</select>`}</div>
+  <div class="w"><div class="lab">Unit</div><input type="text" id="pf-unit" value="${esc(x.unit||'')}"></div>
+  <div><div class="lab">Low limit (alert below)</div><input type="number" step="any" id="pf-lo" value="${esc(x.lo??'')}"></div><div><div class="lab">High limit (alert above)</div><input type="number" step="any" id="pf-hi" value="${esc(x.hi??'')}"></div>
+  ${fixed?'':`<div class="w"><div class="lab">Options for “Pick one / several” (separate with ; )</div><input type="text" id="pf-opt" value="${esc((x.options||[]).join('; '))}"></div>
+  <div class="w"><div class="lab">Fields for “List of entries” (comma separated; Name:date, Name:num, Name:A|B|C)</div><input type="text" id="pf-fld" value="${esc(x.fields||'')}"></div>`}
+  <div class="w cbl"><label><input type="checkbox" id="pf-core" ${x.core?'checked':''}> Show for every patient (otherwise under “More parameters”)</label><label><input type="checkbox" id="pf-hid" ${x.hidden?'checked':''}> Hide everywhere</label></div></div>
+  <div class="acts">${isNew?'':`<button class="btn d" data-act="pdel" data-p="${x.id}">Delete</button>`}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="psave" data-p="${isNew?'':x.id}">Save</button></div>`}
+let rerender=()=>{};
+act.newparam=b=>{rerender=()=>cur&&location.hash==='#p-'+cur.id?renderPatient(cur):renderParams();openModal(paramForm({name:'',sys:b.dataset.s||S.systems[0].id,type:'number',core:true},true))};
+act.editparam=b=>{rerender=()=>location.hash.startsWith('#p-')?renderPatient(cur):renderParams();openModal(paramForm(parById(b.dataset.p),false))};
+act.psave=b=>{const name=$('#pf-name').value.trim();if(!name){toast('Name required');return}
+  let x=b.dataset.p?parById(b.dataset.p):null;const isNew=!x;if(isNew){x={id:'u_'+uid(),type:'number',hidden:false};S.params.push(x)}
+  const oldSys=x.sys;x.name=name;x.sys=$('#pf-sys').value;x.unit=$('#pf-unit').value.trim();
+  const lo=$('#pf-lo').value,hi=$('#pf-hi').value;x.lo=lo===''?null:+lo;x.hi=hi===''?null:+hi;x.core=$('#pf-core').checked;x.hidden=$('#pf-hid').checked;
+  if($('#pf-type')){x.type=$('#pf-type').value;x.options=$('#pf-opt').value.split(';').map(s=>s.trim()).filter(Boolean);x.fields=$('#pf-fld').value.trim()}
+  if(x.type==='list'&&!x.fields)x.fields='Entry';
+  if(isNew||oldSys!==x.sys){S.params=S.params.filter(p=>p!==x);const idx=S.params.map(p=>p.sys).lastIndexOf(x.sys);S.params.splice(idx+1,0,x)}
+  if(cur)openSys[cur.id]&&openSys[cur.id].add(x.sys);save();closeModal();rerender()};
+act.pdel=b=>{const x=parById(b.dataset.p);ask(`Delete “${x.name}”? Values already entered for it will no longer be shown.`,'Delete',()=>{S.params=S.params.filter(p=>p!==x);save();rerender()})};
+act.pmove=b=>{const x=parById(b.dataset.p),d=+b.dataset.d,same=S.params.filter(p=>p.sys===x.sys),i=same.indexOf(x),y=same[i+d];if(!y)return;const a=S.params.indexOf(x),c=S.params.indexOf(y);[S.params[a],S.params[c]]=[S.params[c],S.params[a]];save();renderParams()};
+act.smove=b=>{const i=S.systems.findIndex(s=>s.id===b.dataset.s),j=i+(+b.dataset.d);if(j<0||j>=S.systems.length)return;[S.systems[i],S.systems[j]]=[S.systems[j],S.systems[i]];save();renderParams()};
+act.sedit=b=>{const s=b.dataset.s?sysById(b.dataset.s):{code:'',name:''};openModal(`<h3>${b.dataset.s?'Edit system':'New system'}</h3><div class="fg"><div><div class="lab">Letter / code</div><input type="text" id="sf-code" maxlength="4" value="${esc(s.code)}"></div><div><div class="lab">Name</div><input type="text" id="sf-name" value="${esc(s.name)}" autofocus></div></div>
+  <div class="acts">${b.dataset.s?`<button class="btn d" data-act="sdel" data-s="${s.id}">Delete</button>`:''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="ssave" data-s="${b.dataset.s||''}">Save</button></div>`)};
+act.ssave=b=>{const name=$('#sf-name').value.trim();if(!name)return;let s=b.dataset.s?sysById(b.dataset.s):null;if(!s){s={id:'s_'+uid()};S.systems.push(s)}s.name=name;s.code=$('#sf-code').value.trim()||name[0].toUpperCase();save();closeModal();renderParams()};
+act.sdel=b=>{const s=sysById(b.dataset.s);if(S.params.some(p=>p.sys===s.id)){closeModal();toast('Move or delete its parameters first');return}S.systems=S.systems.filter(z=>z!==s);save();closeModal();renderParams()};
+function renderParams(){cur=null;setTop('Parameters',backBtn('settings'),`<button class="hb" data-act="sedit">+ System</button>`);
+  $('#app').innerHTML=`<p class="note">Tap a parameter to edit its name, type, unit, limits and options. ★ = shown for every patient.</p>`+S.systems.map((s,si)=>{const ps=S.params.filter(p=>p.sys===s.id);
+  return `<div class="sec"><h4><span class="code">${esc(s.code)}</span><span style="flex:1">${esc(s.name)}</span><button class="btn s" data-act="smove" data-s="${s.id}" data-d="-1" aria-label="Move up">↑</button><button class="btn s" data-act="smove" data-s="${s.id}" data-d="1" aria-label="Move down">↓</button><button class="btn s" data-act="sedit" data-s="${s.id}">Edit</button></h4>
+  ${ps.map(p=>`<div class="srow"><button class="tx" style="border:0;background:none;text-align:left;padding:4px 0;${p.hidden?'opacity:.45':''}" data-act="editparam" data-p="${p.id}">${p.core?'★ ':''}${esc(p.name)} <span class="u">${esc(p.unit||'')}${p.lo!=null||p.hi!=null?` · ${p.lo??''}–${p.hi??''}`:''}${p.hidden?' · hidden':''}</span></button><button class="x" data-act="pmove" data-p="${p.id}" data-d="-1" aria-label="Move up">↑</button><button class="x" data-act="pmove" data-p="${p.id}" data-d="1" aria-label="Move down">↓</button></div>`).join('')}
+  <div class="more"><button class="btn s" data-act="newparam" data-s="${s.id}">+ New parameter</button></div></div>`}).join('')}
+
+/* ---------- templates ---------- */
+function renderTemplates(){cur=null;setTop('Templates',backBtn('settings'),`<button class="hb" data-act="tedit">+ New</button>`);
+  $('#app').innerHTML=`<p class="note">A template adds a set of extra parameters to a patient (at admission, or from the patient menu).</p>`+(S.templates.map(t=>`<button class="card pc" data-act="tedit" data-id="${t.id}"><h3>${esc(t.name)}</h3><div class="sub">${esc(t.params.map(id=>parById(id)?.name).filter(Boolean).join(', '))}</div></button>`).join('')||'<div class="card sub">No templates.</div>')}
+act.tedit=b=>{const t=b.dataset.id?S.templates.find(t=>t.id===b.dataset.id):{name:'',params:[]};
+  openModal(`<h3>${b.dataset.id?'Edit template':'New template'}</h3><div class="lab">Name</div><input type="text" id="tf-name" value="${esc(t.name)}">
+  <div class="cbl">${S.systems.map(s=>{const ps=S.params.filter(p=>p.sys===s.id&&!p.core&&!p.hidden);if(!ps.length)return '';return `<div class="grp">${esc(s.name)}</div>${ps.map(p=>`<label><input type="checkbox" class="tfp" value="${p.id}" ${t.params.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}`}).join('')}</div>
+  <div class="acts">${b.dataset.id?`<button class="btn d" data-act="tdel" data-id="${t.id}">Delete</button>`:''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="tsave" data-id="${b.dataset.id||''}">Save</button></div>`)};
+act.tsave=b=>{const name=$('#tf-name').value.trim();if(!name){toast('Name required');return}let t=b.dataset.id?S.templates.find(t=>t.id===b.dataset.id):null;if(!t){t={id:uid()};S.templates.push(t)}t.name=name;t.params=[...document.querySelectorAll('.tfp:checked')].map(c=>c.value);save();closeModal();renderTemplates()};
+act.tdel=b=>{S.templates=S.templates.filter(t=>t.id!==b.dataset.id);save();closeModal();renderTemplates()};
+
+/* ---------- settings ---------- */
+function renderSettings(){cur=null;setTop('Settings',backBtn('home'));const arch=S.patients.filter(p=>p.arch).length;
+  $('#app').innerHTML=`<div class="sec"><h4>Content</h4>
+   <div class="srow"><span class="tx">Parameters & systems</span><button class="btn s" data-act="nav" data-to="params">Open</button></div>
+   <div class="srow"><span class="tx">Templates</span><button class="btn s" data-act="nav" data-to="templates">Open</button></div>
+   <div class="srow"><span class="tx">Diagnosis list</span><button class="btn s" data-act="dxedit">Edit</button></div>
+   <div class="srow"><span class="tx">Archived patients (${arch})</span><button class="btn s" data-act="nav" data-to="archive">Open</button></div></div>
+  <div class="sec"><h4>Display & security</h4>
+   <div class="srow"><span class="tx">Theme</span><div class="seg">${['auto','light','dark'].map(t=>`<button class="${S.set.theme===t?'on':''}" data-act="theme" data-t="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
+   <div class="srow"><span class="tx">Open all systems when opening a patient</span><div class="seg"><button class="${S.set.openAll?'on':''}" data-act="openall">${S.set.openAll?'On':'Off'}</button></div></div>
+   <div class="srow"><span class="tx">PIN lock ${S.set.pin?'<b>on</b>':'off'}<small class="sub" style="display:block">Locks on opening and after 5 min in background</small></span><button class="btn s" data-act="pinset">${S.set.pin?'Change':'Set'}</button>${S.set.pin?'<button class="btn s" data-act="pinoff">Remove</button>':''}</div></div>
+  <div class="sec"><h4>Backup</h4>
+   <div class="srow"><span class="tx">Export all data<small class="sub" style="display:block">Save a file, or copy the text and keep it somewhere safe</small></span></div>
+   <div class="addrow"><button class="btn" data-act="expfile">Save file</button><button class="btn" data-act="expcopy">Copy text</button></div>
+   <div class="srow"><span class="tx">Import (replaces everything)</span></div>
+   <div class="addrow"><label class="btn" style="display:inline-flex;align-items:center">Choose file<input type="file" id="impf" accept=".json,application/json" hidden></label><button class="btn" data-act="imppaste">Paste text</button></div></div>
+  <div class="sec"><h4>Danger zone</h4><div class="addrow"><button class="btn d" data-act="reset">Erase all data</button></div></div>
+  <p class="note">All data is stored only in this browser on this phone — nothing is sent anywhere. Clearing the browser’s site data, or uninstalling, erases it, so export a backup regularly. Use bed numbers and initials rather than full names.</p>`}
+act.theme=b=>{S.set.theme=b.dataset.t;save();applyTheme();renderSettings()};
+act.dxedit=()=>openModal(`<h3>Diagnosis list</h3><p class="note">One group per line: <b>Group: diagnosis; diagnosis; …</b></p><textarea id="dxt" style="min-height:300px">${esc(S.dx)}</textarea><div class="acts"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="dxsave">Save</button></div>`);
+act.dxsave=()=>{S.dx=$('#dxt').value;save();closeModal();toast('Saved')};
+act.pinset=()=>openModal(`<h3>Set PIN</h3><div class="fg"><div><div class="lab">New PIN (4–8 digits)</div><input type="password" inputmode="numeric" id="pin1" autofocus></div><div><div class="lab">Repeat</div><input type="password" inputmode="numeric" id="pin2"></div></div><p class="note">A forgotten PIN can only be cleared by erasing all data.</p><div class="acts"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="pinsave">Save</button></div>`);
+act.pinsave=()=>{const a=$('#pin1').value,b=$('#pin2').value;if(!/^\d{4,8}$/.test(a)){toast('Use 4–8 digits');return}if(a!==b){toast('PINs differ');return}S.set.pin=hash(a);save();closeModal();renderSettings();toast('PIN set')};
+act.pinoff=()=>ask('Remove PIN lock?','Remove',()=>{S.set.pin=null;save();renderSettings()});
+const exportText=()=>JSON.stringify({app:'icuboard',exported:new Date().toISOString(),data:S});
+act.expfile=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportText()],{type:'application/json'}));a.download=`icuboard-backup-${isoDay(new Date())}.json`;document.body.append(a);a.click();a.remove();toast('If no file appears, use Copy text')}catch(e){toast('Saving files is blocked here — use Copy text')}};
+act.expcopy=async()=>{try{await navigator.clipboard.writeText(exportText());toast('Backup copied')}catch(e){openModal(`<h3>Backup text</h3><p class="note">Select all and copy.</p><textarea style="min-height:260px">${esc(exportText())}</textarea><div class="acts"><button class="btn" data-act="close">Close</button></div>`)}};
+act.imppaste=()=>openModal(`<h3>Import backup</h3><p class="note">Paste the backup text. This replaces all current data.</p><textarea id="impt" style="min-height:220px"></textarea><div class="acts"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="impgo">Replace data</button></div>`);
+function doImport(txt){try{const o=JSON.parse(txt),d=o.data||o;if(!d.params||!d.patients||!d.systems)throw 0;S=d;S.set=S.set||{theme:'auto',pin:null};S.ui=S.ui||{tab:'pat'};save();applyTheme();toast('Imported');go('home')}catch(e){toast('Not a valid backup')}}
+act.impgo=()=>{const t=$('#impt').value;closeModal();doImport(t)};
+act.reset=()=>ask('Erase ALL patients, parameters and settings? This cannot be undone.','Erase everything',()=>{S=seed();S.patients=[];save();applyTheme();go('home');toast('All data erased')});
+function renderArchive(){cur=null;setTop('Archived patients',backBtn('settings'));const a=S.patients.filter(p=>p.arch).sort((x,y)=>(y.archAt||0)-(x.archAt||0));
+  $('#app').innerHTML=a.map(p=>`<div class="card"><b>Bed ${esc(p.bed)} · ${esc(p.ini)}</b> <span class="sub">${p.archAt?'archived '+stamp(p.archAt):''}</span><div class="sub">${esc(p.dx.filter(d=>d.st!=='bg').map(d=>d.name).join(', '))}</div><div class="addrow" style="padding:8px 0 0"><button class="btn s" data-act="restore" data-id="${p.id}">Restore</button><button class="btn s d" data-act="purge" data-id="${p.id}">Delete permanently</button></div></div>`).join('')||'<div class="card sub">No archived patients.</div>'}
+act.restore=b=>{patById(b.dataset.id).arch=false;save();renderArchive();toast('Restored')};
+act.purge=b=>{const p=patById(b.dataset.id);ask(`Permanently delete Bed ${p.bed} · ${p.ini}? This cannot be undone.`,'Delete',()=>{S.patients=S.patients.filter(z=>z!==p);save();renderArchive()})};
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b){e.preventDefault();act[b.dataset.act]&&act[b.dataset.act](b,e);return}if(e.target.id==='modal')closeModal()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,t=f.t?.value.trim();if(!t||!cur)return;if(f.dataset.form==='ft')cur.todos.push({id:uid(),text:t});else{cur.alerts=cur.alerts||[];cur.alerts.push({id:uid(),text:t})}save();renderLists();S.systems.forEach(sysCount);const nf=document.querySelector(`[data-form="${f.dataset.form}"] input`);nf&&nf.focus()});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='impf'&&t.files[0]){const r=new FileReader();r.onload=()=>ask('Replace all current data with this backup?','Replace',()=>doImport(r.result));r.readAsText(t.files[0]);t.value='';return}
+  const k=t.dataset.ch;if(!k||!cur)return;const x=parById(t.dataset.p);if(!x)return;
+  if(k==='num'){const v=t.value.trim();setVal(cur,x,v===''?null:+v)}
+  else if(k==='txt')setVal(cur,x,t.value.trim()||null);
+  else if(k==='bp'){const row=t.closest('.bp'),s=row.querySelector('[data-k=s]').value,d=row.querySelector('[data-k=d]').value;if(s&&d)setVal(cur,x,`${s}/${d}`);else if(!s&&!d)setVal(cur,x,null);else return}
+  refreshAfter(x.id)});
+document.addEventListener('input',e=>{if(e.target.id==='dxq')$('#dxlist').innerHTML=dxPicker(e.target.value)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='dxq'){e.preventDefault();act.dxcustom()}if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.sys')||!cur)return;const s=sysById(d.dataset.s);if(d.open){openSys[cur.id].add(s.id);renderSysBody(s)}else openSys[cur.id].delete(s.id)},true);
+
+/* ---------- PIN lock ---------- */
+let hiddenAt=0;
+function lock(){if(!S.set.pin)return;$('#lock').hidden=false;const i=$('#pinin');i.value='';setTimeout(()=>i.focus(),50)}
+$('#pinin').addEventListener('input',e=>{if(hash(e.target.value)===S.set.pin){$('#lock').hidden=true;e.target.value=''}});
+$('#forgot').addEventListener('click',()=>{$('#lock').hidden=true;ask('Forgot PIN: the only way in is to erase all data. Erase everything?','Erase everything',()=>{S=seed();S.patients=[];save();go('home')});const c=$('#md [data-act=close]');c&&c.addEventListener('click',lock,{once:true})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*6e4)lock()});
+
+/* ---------- start ---------- */
+applyTheme();route();lock();
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
