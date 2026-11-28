@@ -129,6 +129,11 @@ details.sys[open]>summary{border-bottom:1px solid var(--line)}
 .sumr{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 14px;font-size:14px;line-height:1.5}
 .sumr:last-child{border-bottom:0}.sumr .code{min-width:26px;height:24px;font-size:12px}
 .sumt{flex:1}.sumt b{font-weight:600}.sumt i{font-style:normal;color:var(--mute);margin:0 6px}.sumt .so,.sumt .so b{color:var(--al)}
+.rep{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.rep h2{margin:0 0 6px;font-size:20px}.rep section{border-top:2px solid var(--ink);padding:12px 0 6px;margin-top:10px;break-inside:avoid}
+.rep h3{margin:0;font-size:17px}.rs{margin-top:8px}.rt{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--mute)}
+.rs.al .rt{color:var(--al)}.rs.td .rt{color:var(--td)}.rep ul{margin:2px 0 0;padding-left:20px}.rep li{margin:2px 0;font-size:15px}
+@media print{header.top,.noprint,.fab,.toast{display:none!important}body{background:#fff;color:#000}main{padding:0;max-width:none}.rep{border:0;padding:0}.rs.al .rt{color:#b00}.rs.td .rt{color:#14c}}
 .grpbed{font-weight:600;padding:9px 14px;background:var(--fld);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 .grpbed button{border:0;background:none;color:var(--td);font-weight:500}
 @media(min-width:620px){.pr{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.pi{grid-column:auto}.pt{grid-column:3;grid-row:1}.pi{grid-row:1;grid-column:2}}
@@ -325,13 +330,14 @@ function route(){const h=location.hash.slice(1);closeModal();
   if(h==='params')return renderParams();
   if(h==='templates')return renderTemplates();
   if(h==='archive')return renderArchive();
+  if(h==='report'||h.startsWith('report-'))return renderReport(h==='report'?null:h.slice(7));
   renderHome()}
 window.addEventListener('hashchange',route);
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 
 /* ---------- home ---------- */
 function renderHome(){
-  setTop('ICU Board','',`<button class="hb" data-act="nav" data-to="settings" aria-label="Settings">Settings</button>`);
+  setTop('ICU Board','',`<button class="hb" data-act="nav" data-to="report">Report</button><button class="hb" data-act="nav" data-to="settings" aria-label="Settings">Settings</button>`);
   const pts=active();const tab=S.ui.tab||'pat';
   const nA=pts.reduce((s,p)=>s+alertsOf(p).length+(p.alerts||[]).length,0),nT=pts.reduce((s,p)=>s+todosOf(p).length+p.todos.length,0);
   let h=saveOK?'':`<div class="warn">This browser is not saving data. Export a backup from Settings.</div>`;
@@ -473,7 +479,7 @@ act.editpat=()=>openModal(patForm(cur,false));
 act.savepat=()=>{readPat(cur);save();closeModal();renderPatient(cur)};
 act.archpat=()=>ask(`Archive Bed ${cur.bed} · ${cur.ini}?`,'Archive',()=>{cur.arch=true;cur.archAt=Date.now();save();go('home');toast('Archived — restore from Settings')});
 act.patmenu=()=>openModal(`<h3>Bed ${esc(cur.bed)} · ${esc(cur.ini)}</h3><div style="display:flex;flex-direction:column;gap:8px">
-  <button class="btn" data-act="tplapply">Apply template…</button><button class="btn" data-act="expand">Expand all systems</button><button class="btn" data-act="collapse">Collapse all systems</button><button class="btn" data-act="editpat">Edit patient details</button><button class="btn d" data-act="archpat">Discharge / archive</button></div><div class="acts"><button class="btn" data-act="close">Close</button></div>`);
+  <button class="btn" data-act="nav" data-to="report-${cur.id}">Report for this patient</button><button class="btn" data-act="tplapply">Apply template…</button><button class="btn" data-act="expand">Expand all systems</button><button class="btn" data-act="collapse">Collapse all systems</button><button class="btn" data-act="editpat">Edit patient details</button><button class="btn d" data-act="archpat">Discharge / archive</button></div><div class="acts"><button class="btn" data-act="close">Close</button></div>`);
 act.expand=()=>{S.systems.forEach(s=>openSys[cur.id].add(s.id));closeModal();renderPatient(cur)};
 act.collapse=()=>{openSys[cur.id].clear();closeModal();renderPatient(cur)};
 act.tplapply=()=>openModal(`<h3>Apply template</h3><div style="display:flex;flex-direction:column;gap:8px">${S.templates.map(t=>`<button class="btn" data-act="tplgo" data-id="${t.id}">${esc(t.name)} <span class="sub">(${t.params.length})</span></button>`).join('')||'<div class="sub">No templates. Create them in Settings.</div>'}</div><div class="acts"><button class="btn" data-act="close">Cancel</button></div>`);
@@ -539,6 +545,37 @@ act.tedit=b=>{const t=b.dataset.id?S.templates.find(t=>t.id===b.dataset.id):{nam
   <div class="acts">${b.dataset.id?`<button class="btn d" data-act="tdel" data-id="${t.id}">Delete</button>`:''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="tsave" data-id="${b.dataset.id||''}">Save</button></div>`)};
 act.tsave=b=>{const name=$('#tf-name').value.trim();if(!name){toast('Name required');return}let t=b.dataset.id?S.templates.find(t=>t.id===b.dataset.id):null;if(!t){t={id:uid()};S.templates.push(t)}t.name=name;t.params=[...document.querySelectorAll('.tfp:checked')].map(c=>c.value);save();closeModal();renderTemplates()};
 act.tdel=b=>{S.templates=S.templates.filter(t=>t.id!==b.dataset.id);save();closeModal();renderTemplates()};
+
+/* ---------- report ---------- */
+const REPO=[['dx','Diagnoses'],['al','Alerts'],['td','To-do'],['val','All entered values'],['done','Done (last 24 h)']];
+function repModel(p){const n=dayN(p.admit),o=S.set.rep||{};
+  const head=`Bed ${p.bed} · ${p.ini}`+[p.age&&p.age+(p.sex||''),p.wt&&p.wt+' kg',n&&'ICU day '+n,p.code].filter(Boolean).map(x=>' · '+x).join('');
+  const m={head,allergies:p.allergies,secs:[]};
+  if(o.dx!==false){const a=p.dx.filter(d=>d.st==='active').map(d=>d.name),b=p.dx.filter(d=>d.st==='bg').map(d=>d.name);
+    if(a.length)m.secs.push({t:'Active diagnoses',items:[a.join(', ')]});if(b.length)m.secs.push({t:'Background',items:[b.join(', ')]})}
+  if(o.al!==false){const it=[...alertsOf(p).map(a=>a.text+(a.note?' — '+a.note:'')),...(p.alerts||[]).map(a=>a.text)];m.secs.push({t:'Alerts',items:it.length?it:['None'],k:'al'})}
+  if(o.td!==false){const it=[...todosOf(p).map(a=>a.text+(a.note?' — '+a.note:'')),...p.todos.map(t=>t.text)];m.secs.push({t:'To-do',items:it.length?it:['None'],k:'td'})}
+  if(o.val!==false){const it=S.systems.map(s=>{const ps=S.params.filter(x=>x.sys===s.id&&!x.hidden&&x.type!=='ref'&&hasVal(p,x));return ps.length?`${s.code} ${s.name}: `+ps.map(x=>`${x.name} ${fmt(x,p)}`).join(' · '):null}).filter(Boolean);if(it.length)m.secs.push({t:'Values',items:it})}
+  if(o.done===true){const it=(p.done||[]).filter(d=>Date.now()-d.t<864e5).map(d=>`${d.text} (${stamp(d.t)})`);if(it.length)m.secs.push({t:'Done (last 24 h)',items:it})}
+  return m}
+function repPats(id){return id?[patById(id)].filter(Boolean):active()}
+function repText(id){const t=new Date();let out=`ICU Board report — ${stamp(t.getTime())}\n`;
+  repPats(id).forEach(p=>{const m=repModel(p);out+=`\n━━━━━━━━━━\n${m.head}\n`;if(m.allergies)out+=`Allergies: ${m.allergies}\n`;
+    m.secs.forEach(s=>{out+=`\n${s.t.toUpperCase()}\n`+s.items.map(i=>(s.k==='td'&&i!=='None'?'☐ ':'• ')+i).join('\n')+'\n'})});return out}
+let repId=null;
+function renderReport(id){cur=null;repId=id;const o=S.set.rep=S.set.rep||{};const pats=repPats(id);
+  setTop(id&&pats[0]?`Report · Bed ${esc(pats[0].bed)}`:'Report — all patients',backBtn(id?'p-'+id:'home'));
+  const t=Date.now();
+  $('#app').innerHTML=`<div class="noprint"><div class="seg" style="margin-bottom:10px">${REPO.map(([k,l])=>{const on=k==='done'?o[k]===true:o[k]!==false;return `<button class="${on?'on':''}" data-act="repo" data-k="${k}">${l}</button>`}).join('')}</div>
+  <div class="addrow" style="padding:0 0 12px;flex-wrap:wrap">${navigator.share?'<button class="btn p" data-act="repshare">Share…</button>':''}<button class="btn" data-act="repcopy">Copy text</button><button class="btn" data-act="repprint">Print / save PDF</button></div></div>
+  <article class="rep"><h2>ICU Board report <span class="sub">${stamp(t)}</span></h2>
+  ${pats.map(p=>{const m=repModel(p);return `<section><h3>${esc(m.head)}</h3>${m.allergies?`<div class="allg">Allergies: ${esc(m.allergies)}</div>`:''}
+   ${m.secs.map(s=>`<div class="rs ${s.k||''}"><div class="rt">${esc(s.t)}</div><ul>${s.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</section>`}).join('')||'<p class="sub">No patients.</p>'}</article>
+  <p class="note noprint">Contains patient information — share only through channels your hospital allows.</p>`}
+act.repo=b=>{const k=b.dataset.k,o=S.set.rep=S.set.rep||{};o[k]=k==='done'?!(o[k]===true):o[k]===false;save();renderReport(repId)};
+act.repcopy=async()=>{try{await navigator.clipboard.writeText(repText(repId));toast('Report copied')}catch(e){openModal(`<h3>Report text</h3><textarea style="min-height:300px">${esc(repText(repId))}</textarea><div class="acts"><button class="btn" data-act="close">Close</button></div>`)}};
+act.repshare=async()=>{try{await navigator.share({title:'ICU Board report',text:repText(repId)})}catch(e){}};
+act.repprint=()=>{try{window.print()}catch(e){toast('Printing is not available here — use Copy text')}};
 
 /* ---------- settings ---------- */
 function renderSettings(){cur=null;setTop('Settings',backBtn('home'));const arch=S.patients.filter(p=>p.arch).length;
